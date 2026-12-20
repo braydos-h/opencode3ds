@@ -6,7 +6,7 @@ A native homebrew coding client for the New Nintendo 3DS XL. OpenCode Go runs th
 
 | HOME Menu | OpenCode Go controls |
 | --- | --- |
-| ![OpenCode Go icon on the Nintendo 3DS HOME Menu](docs/images/home-menu.jpg) | ![OpenCode Go bottom screen showing the new conversation prompt and controls](docs/images/bottom-screen.png) |
+| ![OpenCode Go selected on the Nintendo 3DS HOME Menu](docs/images/home-menu-opencode-go.jpg) | ![OpenCode Go bottom screen showing the new conversation prompt and controls](docs/images/bottom-screen.png) |
 
 Download the CIA or Homebrew Launcher build from the [latest release](https://github.com/braydos-h/opencode3ds/releases/latest). Both use the same SD workspace.
 
