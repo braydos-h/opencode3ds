@@ -3,3 +3,4 @@
 /.toolchain/
 /.env
 api_key.txt
+remote_hosts.json*

@@ -13,7 +13,6 @@ namespace oc3ds {
 namespace {
 
 constexpr std::size_t socketBytes = 1024 * 1024;
-constexpr std::size_t maxResponseBytes = 1024 * 1024;
 constexpr char modelsUrl[] = "https://opencode.ai/inference/go/v1/models";
 constexpr char completionUrl[] = "https://opencode.ai/inference/go/openai/v1/chat/completions";
 constexpr char sdCertificates[] = "sdmc:/3ds/opencode3ds/cacert.pem";
@@ -21,6 +20,7 @@ constexpr char bundledCertificates[] = "romfs:/cacert.pem";
 constexpr char userAgent[] = "OpenCode3DS/" OPENCODE_VERSION;
 
 struct Download {
+    std::size_t limit;
     std::string body;
     bool tooLarge = false;
 };
@@ -29,7 +29,7 @@ std::size_t receive(char* data, std::size_t size, std::size_t count, void* conte
 {
     auto& download = *static_cast<Download*>(context);
     const std::size_t bytes = size * count;
-    if (bytes > maxResponseBytes - download.body.size()) {
+    if (bytes > download.limit - download.body.size()) {
         download.tooLarge = true;
         return 0;
     }
@@ -63,19 +63,29 @@ bool validKey(const std::string& key)
     return true;
 }
 
-GoNetwork::GoNetwork()
+HttpsNetwork::HttpsNetwork(bool eager)
 {
-    sockets_ = memalign(0x1000, socketBytes);
-    if (!sockets_ || R_FAILED(socInit(static_cast<u32*>(sockets_), socketBytes))) {
-        error_ = "Could not start the 3DS socket service.";
-        return;
-    }
-    socketsReady_ = true;
-    curlReady_ = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
-    if (!curlReady_) error_ = "Could not initialize HTTPS.";
+    if (eager) initialize();
 }
 
-GoNetwork::~GoNetwork()
+bool HttpsNetwork::initialize()
+{
+    if (!socketsReady_) {
+        sockets_ = memalign(0x1000, socketBytes);
+        if (!sockets_ || R_FAILED(socInit(static_cast<u32*>(sockets_), socketBytes))) {
+            std::free(sockets_);
+            sockets_ = nullptr;
+            error_ = "Could not start the 3DS socket service.";
+            return false;
+        }
+        socketsReady_ = true;
+    }
+    if (!curlReady_) curlReady_ = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+    if (!curlReady_) error_ = "Could not initialize HTTPS.";
+    return curlReady_;
+}
+
+HttpsNetwork::~HttpsNetwork()
 {
     if (worker_) {
         cancel();
@@ -90,21 +100,35 @@ GoNetwork::~GoNetwork()
 bool GoNetwork::start(RequestKind kind, const std::string& key, std::string session,
                       std::string body)
 {
-    if (worker_ || !curlReady_) return false;
     if (!validKey(key)) {
         error_ = "Enter a valid OpenCode Console API key.";
         return false;
     }
-    kind_ = kind;
-    key_ = key;
-    session_ = std::move(session);
-    body_ = std::move(body);
+    error_.clear();
+    HttpsRequest request;
+    request.post = kind == RequestKind::Completion;
+    request.url = request.post ? completionUrl : modelsUrl;
+    request.body = std::move(body);
+    request.headers = {"Authorization: Bearer " + key};
+    if (request.post) request.headers.push_back("x-opencode-session: " + session);
+    request.timeoutSeconds = request.post ? 180 : 30;
+    request.detailedError = true;
+    return transport_.start(std::move(request));
+}
+
+bool HttpsNetwork::start(HttpsRequest request)
+{
+    if (worker_) {
+        error_ = "An HTTPS request is already in progress.";
+        return false;
+    }
+    if (!initialize()) return false;
+    request_ = std::move(request);
     cancelled_ = false;
     done_ = false;
     worker_ = threadCreate(work, this, 128 * 1024, 0x30, -1, false);
     if (!worker_) {
-        key_.clear();
-        body_.clear();
+        request_ = {};
         error_ = "Could not start the network worker.";
         return false;
     }
@@ -112,7 +136,7 @@ bool GoNetwork::start(RequestKind kind, const std::string& key, std::string sess
     return true;
 }
 
-bool GoNetwork::take(HttpResponse& response)
+bool HttpsNetwork::take(HttpResponse& response)
 {
     if (!worker_ || !done_.load()) return false;
     threadJoin(worker_, UINT64_MAX);
@@ -122,25 +146,24 @@ bool GoNetwork::take(HttpResponse& response)
     return true;
 }
 
-void GoNetwork::cancel()
+void HttpsNetwork::cancel()
 {
     cancelled_ = true;
 }
 
-void GoNetwork::work(void* self)
+void HttpsNetwork::work(void* self)
 {
-    auto& network = *static_cast<GoNetwork*>(self);
+    auto& network = *static_cast<HttpsNetwork*>(self);
     try {
         network.response_ = network.perform();
     } catch (const std::exception&) {
         network.response_ = {0, {}, "Could not complete the HTTPS request."};
     }
-    network.key_.clear();
-    network.body_.clear();
+    network.request_ = {};
     network.done_ = true;
 }
 
-HttpResponse GoNetwork::perform()
+HttpResponse HttpsNetwork::perform()
 {
     if (cancelled_) return {0, {}, "Request cancelled."};
     const char* certificates = regularFile(sdCertificates) ? sdCertificates : bundledCertificates;
@@ -157,19 +180,21 @@ HttpResponse GoNetwork::perform()
         headers.reset(updated);
         return true;
     };
-    const bool post = kind_ == RequestKind::Completion;
-    if (!addHeader("Authorization: Bearer " + key_) || !addHeader("Accept: application/json") ||
-        (post && (!addHeader("Content-Type: application/json") ||
-                  !addHeader("x-opencode-session: " + session_)))) {
+    if (!addHeader("Accept: application/json") ||
+        (request_.post && !addHeader("Content-Type: application/json"))) {
         return {0, {}, "Could not prepare the HTTPS headers."};
     }
+    for (const auto& header : request_.headers) {
+        if (!addHeader(header)) return {0, {}, "Could not prepare the HTTPS headers."};
+    }
 
-    Download download;
+    Download download{request_.responseLimit, {}, false};
     char curlError[CURL_ERROR_SIZE]{};
     CURL* handle = curl.get();
-    if (curl_easy_setopt(handle, CURLOPT_URL, post ? completionUrl : modelsUrl) != CURLE_OK ||
+    if (curl_easy_setopt(handle, CURLOPT_URL, request_.url.c_str()) != CURLE_OK ||
         curl_easy_setopt(handle, CURLOPT_PROTOCOLS_STR, "https") != CURLE_OK ||
         curl_easy_setopt(handle, CURLOPT_PROXY, "") != CURLE_OK ||
+        curl_easy_setopt(handle, CURLOPT_NETRC, CURL_NETRC_IGNORED) != CURLE_OK ||
         curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0L) != CURLE_OK ||
         curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L) != CURLE_OK ||
         curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L) != CURLE_OK ||
@@ -178,31 +203,37 @@ HttpResponse GoNetwork::perform()
         curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers.get()) != CURLE_OK) {
         return {0, {}, "Could not configure verified HTTPS."};
     }
+    if (!request_.username.empty() &&
+        (curl_easy_setopt(handle, CURLOPT_HTTPAUTH, CURLAUTH_BASIC) != CURLE_OK ||
+         curl_easy_setopt(handle, CURLOPT_USERNAME, request_.username.c_str()) != CURLE_OK ||
+         curl_easy_setopt(handle, CURLOPT_PASSWORD, request_.password.c_str()) != CURLE_OK)) {
+        return {0, {}, "Could not configure HTTPS authentication."};
+    }
     curl_easy_setopt(handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
     curl_easy_setopt(handle, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
     curl_easy_setopt(handle, CURLOPT_USERAGENT, userAgent);
     curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 18L);
-    curl_easy_setopt(handle, CURLOPT_TIMEOUT, post ? 180L : 30L);
-    curl_easy_setopt(handle, CURLOPT_ERRORBUFFER, curlError);
+    curl_easy_setopt(handle, CURLOPT_TIMEOUT, request_.timeoutSeconds);
+    if (request_.detailedError) curl_easy_setopt(handle, CURLOPT_ERRORBUFFER, curlError);
     curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, receive);
     curl_easy_setopt(handle, CURLOPT_WRITEDATA, &download);
     curl_easy_setopt(handle, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(handle, CURLOPT_XFERINFOFUNCTION, progress);
     curl_easy_setopt(handle, CURLOPT_XFERINFODATA, &cancelled_);
-    if (post) {
-        curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body_.size()));
-        curl_easy_setopt(handle, CURLOPT_POSTFIELDS, body_.data());
+    if (request_.post) {
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(request_.body.size()));
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDS, request_.body.data());
     }
 
     const CURLcode result = curl_easy_perform(handle);
     if (cancelled_) return {0, {}, "Request cancelled."};
-    if (download.tooLarge) return {0, {}, "OpenCode Go sent a response larger than 1 MiB."};
+    long status = 0;
+    curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &status);
+    if (download.tooLarge) return {status, {}, "The HTTPS response exceeded the size limit."};
     if (result != CURLE_OK) {
         return {0, {}, curlError[0] ? curlError : curl_easy_strerror(result)};
     }
-    long status = 0;
-    curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &status);
     return {status, std::move(download.body), {}};
 }
 

@@ -1,5 +1,6 @@
 #include "network.hpp"
 #include "opencode.hpp"
+#include "remote_client.hpp"
 #include "screen.hpp"
 #include "workspace.hpp"
 
@@ -45,6 +46,75 @@ constexpr Color blue = 0xA9CDFE;
 constexpr Color amber = 0xFFD293;
 }
 
+enum class Mode { RemoteClient, LocalAgent, Exit };
+
+struct ModeChoice {
+    Mode mode;
+    Rect bounds;
+    const char* title;
+    const char* description;
+};
+
+constexpr std::array<ModeChoice, 2> modeChoices{{
+    {Mode::RemoteClient, {20, 43, 280, 60}, "Remote Client", "Use OpenCode on a PC or server"},
+    {Mode::LocalAgent, {20, 115, 280, 60}, "Local Agent", "Work in the 3DS SD workspace"},
+}};
+
+void drawModePicker(std::size_t selected)
+{
+    const Screen top(GFX_TOP);
+    top.fill({0, 0, 400, 240}, palette::canvas);
+    top.fill({18, 58, 364, 124}, palette::panel);
+    top.fill({18, 58, 3, 124}, palette::teal);
+    top.text(42, 84, "OpenCode", palette::text, 3);
+    top.text(42, 125, "Choose a mode to start.", palette::muted);
+
+    const Screen bottom(GFX_BOTTOM);
+    bottom.fill({0, 0, 320, 240}, palette::canvas);
+    for (std::size_t i = 0; i < modeChoices.size(); ++i) {
+        const auto& choice = modeChoices[i];
+        const bool focused = selected == i;
+        const Rect r = choice.bounds;
+        bottom.fill(r, focused ? palette::teal : palette::border);
+        bottom.fill({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, focused ? palette::raised : palette::panel);
+        bottom.text(r.x + 10, r.y + 13, choice.title, focused ? palette::teal : palette::text, 2);
+        bottom.text(r.x + 10, r.y + 39, choice.description, palette::muted);
+    }
+    bottom.text(20, 210, "A Select", palette::text);
+    bottom.text(172, 210, "START Exit", palette::muted);
+    gfxFlushBuffers();
+    gfxSwapBuffers();
+}
+
+Mode selectMode()
+{
+    std::size_t selected = 0;
+    bool redraw = true;
+    while (aptMainLoop()) {
+        if (redraw) {
+            drawModePicker(selected);
+            redraw = false;
+        }
+        hidScanInput();
+        const u32 keys = hidKeysDown();
+        if (keys & KEY_START) break;
+        if (keys & KEY_TOUCH) {
+            touchPosition touch{};
+            hidTouchRead(&touch);
+            for (const auto& choice : modeChoices) {
+                if (choice.bounds.contains(touch.px, touch.py)) return choice.mode;
+            }
+        }
+        if (keys & (KEY_UP | KEY_DOWN)) {
+            selected = keys & KEY_UP ? 0 : modeChoices.size() - 1;
+            redraw = true;
+        }
+        if (keys & KEY_A) return modeChoices[selected].mode;
+        gspWaitForVBlank();
+    }
+    return Mode::Exit;
+}
+
 bool ensureDirectory(const char* name)
 {
     if (mkdir(name, 0700) == 0) return true;
@@ -67,22 +137,6 @@ std::string sessionId()
         id += hex[byte & 0xf];
     }
     return id;
-}
-
-std::string keyboard(const char* hint, const char* confirm, int limit, bool secret)
-{
-    SwkbdState state;
-    swkbdInit(&state, SWKBD_TYPE_QWERTY, 2, limit);
-    swkbdSetHintText(&state, hint);
-    swkbdSetButton(&state, SWKBD_BUTTON_LEFT, "Cancel", false);
-    swkbdSetButton(&state, SWKBD_BUTTON_RIGHT, confirm, true);
-    swkbdSetValidation(&state, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
-    if (secret) swkbdSetPasswordMode(&state, SWKBD_PASSWORD_HIDE);
-    else swkbdSetFeatures(&state, SWKBD_MULTILINE | SWKBD_PREDICTIVE_INPUT);
-
-    std::vector<char> buffer(static_cast<std::size_t>(limit) * 4 + 1);
-    if (swkbdInputText(&state, buffer.data(), buffer.size()) != SWKBD_BUTTON_CONFIRM) return {};
-    return buffer.data();
 }
 
 std::string trimKey(std::string key)
@@ -738,12 +792,17 @@ private:
 int main()
 {
     gfxInitDefault();
-    const bool romfsMounted = R_SUCCEEDED(romfsInit());
-    {
-        oc3ds::App app;
-        app.run();
+    const auto mode = oc3ds::selectMode();
+    if (mode != oc3ds::Mode::Exit) {
+        const bool romfsMounted = R_SUCCEEDED(romfsInit());
+        if (mode == oc3ds::Mode::RemoteClient) {
+            oc3ds::runRemoteClient();
+        } else {
+            oc3ds::App app;
+            app.run();
+        }
+        if (romfsMounted) romfsExit();
     }
-    if (romfsMounted) romfsExit();
     gfxExit();
     return 0;
 }

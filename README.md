@@ -1,11 +1,11 @@
-# OpenCode Go for New Nintendo 3DS
+# OpenCode for New Nintendo 3DS
 
 [![Latest release](https://img.shields.io/github/v/release/braydos-h/opencode3ds?label=release)](https://github.com/braydos-h/opencode3ds/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-New%20Nintendo%203DS-red)](https://github.com/braydos-h/opencode3ds#install-from-fbi)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](https://github.com/braydos-h/opencode3ds#technology-stack)
 [![OpenCode Go API](https://img.shields.io/badge/API-OpenCode%20Go-teal)](https://opencode.ai/docs/console/go/)
 
-A native homebrew coding client for the New Nintendo 3DS and New Nintendo 3DS XL. OpenCode Go runs the model over Wi-Fi. The handheld runs the conversation, touchscreen keyboard, and tools for reading and editing a folder on the SD card. The client supports only the OpenCode Go API.
+A native homebrew coding client for the New Nintendo 3DS and New Nintendo 3DS XL. Choose **Remote Client** to control OpenCode on a PC or server. Choose **Local Agent** to use OpenCode Go with the touchscreen keyboard and SD workspace.
 
 ## Install
 
@@ -13,27 +13,40 @@ Download the CIA or Homebrew Launcher build from the [latest release](https://gi
 
 ### Install from FBI
 
-Connect your 3DS to Wi-Fi, open FBI, and choose **Remote Install** → **Scan QR Code**. Scan this code and confirm the installation. It downloads the CIA from the latest release. Return to the HOME Menu, open **OpenCode Go**, and press **Y** to enter your OpenCode Console API key.
+Connect your 3DS to Wi-Fi, open FBI, and choose **Remote Install** → **Scan QR Code**. Scan the code and confirm the installation. It downloads the v0.3.0 CIA. Return to the HOME Menu and open **OpenCode 3DS**.
 
-![QR code for installing the latest OpenCode Go CIA with FBI](docs/images/fbi-install-qr.png)
+![FBI install QR for OpenCode 3DS v0.3.0](docs/images/fbi-install-qr.png)
 
 You can also install from the SD card.
 
 1. Copy the release file `opencode3ds.cia` to the SD card and select it using FBI’s **SD** browser.
 2. Choose **Install CIA** and confirm. Return to the HOME Menu and open **OpenCode Go**. Unwrap the icon if the HOME Menu presents it as a gift. [FBI installation guide](https://wiki.hacks.guide/wiki/3DS%3AInstalling_software)
-3. Press **Y** to enter your OpenCode Console API key or use the shared `api_key.txt` described below. The CIA and Homebrew Launcher builds use the same `/3ds/opencode3ds/workspace/` folder.
+3. At startup, choose **Remote Client** or **Local Agent**. Both packages use the same app folder on the SD card.
 
 ### Run from the Homebrew Launcher
 
 1. Copy the release file `opencode3ds.3dsx` to `/3ds/opencode3ds/opencode3ds.3dsx` on the SD card.
-2. Connect the 3DS to Wi-Fi and open **OpenCode Go** in the Homebrew Launcher. This is a Homebrew Launcher app for your existing Luma setup.
-3. Press **Y** and enter an OpenCode Console API key from a workspace with Go access. Typed keys are kept in memory until you exit. To load a key at startup, you can put it on a single line in `/3ds/opencode3ds/api_key.txt`. This option stores the key in plain text on the SD card.
+2. Connect the 3DS to Wi-Fi and open the app in the Homebrew Launcher. This is a Homebrew Launcher app for your existing Luma setup.
+3. To work on SD files, choose **Local Agent**. Press **Y** and enter an OpenCode Console API key from a workspace with Go access. Typed keys are kept in memory until you exit. To load a key at startup, put it on a single line in `/3ds/opencode3ds/api_key.txt`. This option stores the key in plain text on the SD card.
 4. Put the project files you want the model to work with in `/3ds/opencode3ds/workspace/`. The app creates this folder on first launch. It can send file contents from this folder to OpenCode Go when a coding task needs them.
 5. Press **A** to send a prompt. For a quick check, try `Create hello.py that prints Hello from my 3DS.` Review the proposed contents, then press **A** to write the file or **B** to decline.
 
 The New Nintendo 3DS XL connects to 2.4 GHz Wi-Fi and supports WPA2-PSK with AES. [Nintendo wireless compatibility](https://en-americas-support.nintendo.com/app/answers/detail/a_id/498/~/compatible-wireless-modes-and-wireless-security-types)
 
-## What it can do
+## Pair a remote host
+
+1. Run `opencode pair --remote` on the PC or server you want to control. Use the managed OpenCode service. OpenCode v2.6.5 is the initial API compatibility target. [OpenCode remote access](https://opencode.ai/docs/cli/web/#remote-access)
+2. In **Remote Client**, choose the pairing control and point the 3DS camera at the terminal QR code. OpenCode pairing codes can be used once and expire after five minutes.
+3. Select the host, then open a known project or browse to an existing host folder. Open a session or start one in that folder.
+4. Use the controls on the lower screen to read and send messages. When a session needs input, open its question or permission request to respond on the 3DS.
+
+The host owns the files, model configuration, and session history. The 3DS displays and updates the host session over Wi-Fi. Keep the OpenCode service running to reach it from the handheld.
+
+Paired hosts are saved in `/3ds/opencode3ds/remote_hosts.json`. That file contains access credentials in plain text. Use **Forget** in Remote Client to remove a saved host from the SD card.
+
+Remote Client supports OpenCode questions and one-time tool approvals or denials. If OpenCode asks you to complete an external or unsupported form, use the host interface for that request.
+
+## Local Agent
 
 - Send coding questions and tasks to OpenCode Go using the 3DS touchscreen keyboard. Scroll through the conversation, start a new one, and cancel a pending request.
 - Fetch and select available OpenCode Go chat models that support tools.
@@ -41,7 +54,7 @@ The New Nintendo 3DS XL connects to 2.4 GHz Wi-Fi and supports WPA2-PSK with AES
 - Review and approve or decline proposed file writes and directory creation on the 3DS. File replacements use a staging file and backup to help recover from interrupted writes.
 - Install as a CIA for the HOME Menu or run as a `.3dsx` from the Homebrew Launcher.
 
-An OpenCode Console API key with Go access and a Wi-Fi connection are required. Conversations are kept in memory while the app is open. The workspace tools support text files up to 256 KiB for reading and 64 KiB for writing. The app has no shell, Git, or on-console build runner. The display uses an ASCII font and substitutes `?` for other characters while preserving the original UTF-8 in files and API requests.
+Local Agent requires an OpenCode Console API key with Go access and a Wi-Fi connection. Local conversations are kept in memory while the app is open. The workspace tools support text files up to 256 KiB for reading and 64 KiB for writing. The display uses an ASCII font and substitutes `?` for other characters while preserving the original UTF-8 in files and API requests.
 
 ## Technology stack
 
@@ -50,7 +63,9 @@ An OpenCode Console API key with Go access and a Wi-Fi connection are required. 
 | C++17 | Application, conversation handling, and SD workspace tools |
 | devkitARM and libctru | Native 3DS builds, two-screen interface, keyboard, filesystem, and system services |
 | OpenCode Go API | Model discovery, chat completions, and coding tool calls |
+| OpenCode server API | Host pairing, project browsing, and remote session control |
 | curl, mbedTLS, and zlib | HTTPS networking, certificate verification, and compression support |
+| quirc | Decode OpenCode pairing QR codes on the 3DS |
 | nlohmann JSON | API request and response handling |
 | CMake and Ninja | Build configuration and compilation |
 | MakeROM and bannertool | Optional CIA packaging and HOME Menu banner |
@@ -61,7 +76,7 @@ An OpenCode Console API key with Go access and a Wi-Fi connection are required. 
 | --- | --- |
 | ![OpenCode Go selected on the Nintendo 3DS HOME Menu](docs/images/home-menu-opencode-go.jpg) | ![OpenCode Go setup and touchscreen controls on the two 3DS screens](docs/images/dual-screen.png) |
 
-## Controls
+## Local Agent controls
 
 Tap a button on the lower screen or press its displayed shortcut. The upper screen shows the conversation, model picker, or file review.
 

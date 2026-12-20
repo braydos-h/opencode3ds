@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(opencode3ds VERSION 0.2.0 LANGUAGES CXX)
+project(opencode3ds VERSION 0.3.0 LANGUAGES C CXX)
 
 if(NOT NINTENDO_3DS OR NOT COMMAND ctr_create_3dsx)
     message(FATAL_ERROR "Configure with the devkitPro toolchain: -DCMAKE_TOOLCHAIN_FILE=$ENV{DEVKITPRO}/cmake/3DS.cmake")
@@ -16,23 +16,33 @@ add_executable(opencode3ds
     source/main.cpp
     source/network.cpp
     source/opencode.cpp
+    source/qr_scan.cpp
+    source/remote_api.cpp
+    source/remote_client.cpp
     source/screen.cpp
     source/workspace.cpp
+    third_party/quirc/decode.c
+    third_party/quirc/identify.c
+    third_party/quirc/quirc.c
+    third_party/quirc/version_db.c
 )
-target_compile_features(opencode3ds PRIVATE cxx_std_17)
+target_compile_features(opencode3ds PRIVATE c_std_99 cxx_std_17)
 target_compile_definitions(opencode3ds PRIVATE CURL_STATICLIB OPENCODE_VERSION="${PROJECT_VERSION}")
-target_compile_options(opencode3ds PRIVATE -Wall -Wextra -Wpedantic -Wno-psabi -ffunction-sections -fdata-sections)
+target_compile_options(opencode3ds PRIVATE
+    -ffunction-sections -fdata-sections
+    "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wno-psabi>"
+)
 target_include_directories(opencode3ds SYSTEM PRIVATE third_party "${CURL_INCLUDE_DIR}")
 target_link_options(opencode3ds PRIVATE -Wl,--gc-sections)
 target_link_libraries(opencode3ds PRIVATE
-    "${CURL_LIBRARY}" "${MBEDTLS_LIBRARY}" "${MBEDX509_LIBRARY}" "${MBEDCRYPTO_LIBRARY}" "${ZLIB_LIBRARY}"
+    "${CURL_LIBRARY}" "${MBEDTLS_LIBRARY}" "${MBEDX509_LIBRARY}" "${MBEDCRYPTO_LIBRARY}" "${ZLIB_LIBRARY}" m
 )
 
 dkp_add_asset_target(opencode3ds_romfs "${CMAKE_CURRENT_SOURCE_DIR}/romfs")
 set(OPENCODE_ASSETS "${CMAKE_CURRENT_SOURCE_DIR}/packaging")
 ctr_generate_smdh(OUTPUT opencode3ds.smdh
-    NAME "OpenCode Go"
-    DESCRIPTION "OpenCode Go client for Nintendo 3DS"
+    NAME "OpenCode 3DS"
+    DESCRIPTION "Remote OpenCode client and local agent for Nintendo 3DS"
     AUTHOR "OpenCode 3DS contributors"
     ICON "${OPENCODE_ASSETS}/icon.png"
 )

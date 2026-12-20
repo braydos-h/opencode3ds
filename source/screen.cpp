@@ -47,6 +47,27 @@ void Screen::fill(Rect rect, Color color) const
     }
 }
 
+void Screen::grayscale(Rect rect, const std::uint8_t* image, int imageWidth, int imageHeight) const
+{
+    const int left = std::max(rect.x, 0);
+    const int right = std::min(rect.x + rect.w, width_);
+    const int top = std::max(rect.y, 0);
+    const int bottom = std::min(rect.y + rect.h, height_);
+    if (left >= right || top >= bottom) return;
+
+    for (int x = left; x < right; ++x) {
+        const int sourceX = (x - rect.x) * imageWidth / rect.w;
+        auto* pixel = pixels_ + (x * height_ + height_ - bottom) * bytesPerPixel;
+        for (int y = bottom - 1; y >= top; --y) {
+            const int sourceY = (y - rect.y) * imageHeight / rect.h;
+            const auto shade = image[sourceY * imageWidth + sourceX];
+            *pixel++ = shade;
+            *pixel++ = shade;
+            *pixel++ = shade;
+        }
+    }
+}
+
 void Screen::text(int x, int y, std::string_view value, Color color, int scale) const
 {
     if (scale < 1) return;
@@ -76,6 +97,22 @@ void Screen::line(int x, int y, std::string_view value, Color color, std::size_t
         visible.replace(columns - dots, std::string::npos, dots, '.');
     }
     text(x, y, visible, color);
+}
+
+std::string keyboard(const char* hint, const char* confirm, int limit, bool secret, bool multiline)
+{
+    SwkbdState state;
+    swkbdInit(&state, SWKBD_TYPE_QWERTY, 2, limit);
+    swkbdSetHintText(&state, hint);
+    swkbdSetButton(&state, SWKBD_BUTTON_LEFT, "Cancel", false);
+    swkbdSetButton(&state, SWKBD_BUTTON_RIGHT, confirm, true);
+    swkbdSetValidation(&state, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
+    if (secret) swkbdSetPasswordMode(&state, SWKBD_PASSWORD_HIDE);
+    else swkbdSetFeatures(&state, SWKBD_PREDICTIVE_INPUT | (multiline ? SWKBD_MULTILINE : 0));
+
+    std::vector<char> buffer(static_cast<std::size_t>(limit) * 4 + 1);
+    if (swkbdInputText(&state, buffer.data(), buffer.size()) != SWKBD_BUTTON_CONFIRM) return {};
+    return buffer.data();
 }
 
 std::string displayText(std::string_view input)
