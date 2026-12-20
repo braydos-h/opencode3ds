@@ -1,0 +1,5 @@
+/build/
+/build-*/
+/.toolchain/
+/.env
+api_key.txt
