@@ -1,4 +1,4 @@
-# OpenCode Go for New Nintendo 3DS XL
+# OpenCode Go for New Nintendo 3DS
 
 A native homebrew coding client for the New Nintendo 3DS XL. OpenCode Go runs the model over Wi-Fi. The handheld runs the conversation, touchscreen keyboard, and tools for reading and editing a folder on the SD card. The client supports only the OpenCode Go API.
 
