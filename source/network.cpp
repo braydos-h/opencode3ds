@@ -18,7 +18,7 @@ constexpr char modelsUrl[] = "https://opencode.ai/inference/go/v1/models";
 constexpr char completionUrl[] = "https://opencode.ai/inference/go/openai/v1/chat/completions";
 constexpr char sdCertificates[] = "sdmc:/3ds/opencode3ds/cacert.pem";
 constexpr char bundledCertificates[] = "romfs:/cacert.pem";
-constexpr char userAgent[] = "OpenCode3DS/0.1";
+constexpr char userAgent[] = "OpenCode3DS/" OPENCODE_VERSION;
 
 struct Download {
     std::string body;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(opencode3ds VERSION 0.1.0 LANGUAGES CXX)
+project(opencode3ds VERSION 0.2.0 LANGUAGES CXX)
 
 if(NOT NINTENDO_3DS OR NOT COMMAND ctr_create_3dsx)
     message(FATAL_ERROR "Configure with the devkitPro toolchain: -DCMAKE_TOOLCHAIN_FILE=$ENV{DEVKITPRO}/cmake/3DS.cmake")
@@ -20,7 +20,7 @@ add_executable(opencode3ds
     source/workspace.cpp
 )
 target_compile_features(opencode3ds PRIVATE cxx_std_17)
-target_compile_definitions(opencode3ds PRIVATE CURL_STATICLIB)
+target_compile_definitions(opencode3ds PRIVATE CURL_STATICLIB OPENCODE_VERSION="${PROJECT_VERSION}")
 target_compile_options(opencode3ds PRIVATE -Wall -Wextra -Wpedantic -Wno-psabi -ffunction-sections -fdata-sections)
 target_include_directories(opencode3ds SYSTEM PRIVATE third_party "${CURL_INCLUDE_DIR}")
 target_link_options(opencode3ds PRIVATE -Wl,--gc-sections)

@@ -1,8 +1,82 @@
 #include "screen.hpp"
 
-#include <cstdio>
+#include <algorithm>
 
 namespace oc3ds {
+namespace {
+
+constexpr int bytesPerPixel = 3;
+constexpr int glyphSize = 8;
+
+} // namespace
+
+bool Rect::contains(int px, int py) const
+{
+    return px >= x && px < x + w && py >= y && py < y + h;
+}
+
+Screen::Screen(gfxScreen_t display)
+{
+    // Libctru reports the physical portrait dimensions of the rotated framebuffer.
+    u16 portraitWidth = 0;
+    u16 portraitHeight = 0;
+    pixels_ = gfxGetFramebuffer(display, GFX_LEFT, &portraitWidth, &portraitHeight);
+    width_ = portraitHeight;
+    height_ = portraitWidth;
+}
+
+void Screen::fill(Rect rect, Color color) const
+{
+    const int left = std::max(rect.x, 0);
+    const int right = std::min(rect.x + rect.w, width_);
+    const int top = std::max(rect.y, 0);
+    const int bottom = std::min(rect.y + rect.h, height_);
+    if (left >= right || top >= bottom) return;
+
+    const auto blue = static_cast<std::uint8_t>(color);
+    const auto green = static_cast<std::uint8_t>(color >> 8);
+    const auto red = static_cast<std::uint8_t>(color >> 16);
+    for (int x = left; x < right; ++x) {
+        // Each column begins at the bottom of the screen and uses BGR byte order.
+        auto* pixel = pixels_ + (x * height_ + height_ - bottom) * bytesPerPixel;
+        for (int y = bottom; y > top; --y) {
+            *pixel++ = blue;
+            *pixel++ = green;
+            *pixel++ = red;
+        }
+    }
+}
+
+void Screen::text(int x, int y, std::string_view value, Color color, int scale) const
+{
+    if (scale < 1) return;
+    const auto& font = consoleGetDefault()->font;
+    const int advance = glyphSize * scale;
+    for (const unsigned char byte : value) {
+        if (byte == '\n' || x >= width_) break;
+        const int glyph = (byte >= ' ' && byte < 127 ? byte : '?') - font.asciiOffset;
+        if (byte != ' ' && glyph >= 0 && glyph < font.numChars) {
+            for (int row = 0; row < glyphSize; ++row) {
+                const auto bits = font.gfx[glyph * glyphSize + row];
+                for (int col = 0; col < glyphSize; ++col) {
+                    if (bits & (0x80 >> col)) fill({x + col * scale, y + row * scale, scale, scale}, color);
+                }
+            }
+        }
+        x += advance;
+    }
+}
+
+void Screen::line(int x, int y, std::string_view value, Color color, std::size_t columns) const
+{
+    if (columns == 0) return;
+    std::string visible = displayText(value.substr(0, value.find('\n')));
+    if (visible.size() > columns) {
+        const auto dots = std::min(columns, std::size_t{3});
+        visible.replace(columns - dots, std::string::npos, dots, '.');
+    }
+    text(x, y, visible, color);
+}
 
 std::string displayText(std::string_view input)
 {
@@ -16,7 +90,7 @@ std::string displayText(std::string_view input)
         } else if (byte == '\n' || (byte >= ' ' && byte < 127)) {
             text += static_cast<char>(byte);
         } else if (byte < 128 || (byte & 0xc0) != 0x80) {
-            // The libctru console font is single-byte. Keep the original UTF-8 in the chat and files.
+            // The bitmap font is single-byte. Keep the original UTF-8 in the chat and files.
             text += '?';
         }
     }
@@ -25,6 +99,7 @@ std::string displayText(std::string_view input)
 
 std::vector<std::string> wrapText(std::string_view input, std::size_t width, bool hardWrap)
 {
+    if (width == 0) return {};
     const std::string text = displayText(input);
     std::vector<std::string> lines;
     std::size_t start = 0;
@@ -46,15 +121,6 @@ std::vector<std::string> wrapText(std::string_view input, std::size_t width, boo
         start = end + 1;
     }
     return lines;
-}
-
-void drawLine(int row, const std::string& input, int color, std::size_t width)
-{
-    std::string text = displayText(input);
-    const auto newline = text.find('\n');
-    if (newline != std::string::npos) text.erase(newline);
-    if (text.size() > width) text.replace(width - 3, std::string::npos, "...");
-    std::printf("\x1b[%d;1H\x1b[%dm%-*s\x1b[0m", row + 1, color, static_cast<int>(width), text.c_str());
 }
 
 } // namespace oc3ds

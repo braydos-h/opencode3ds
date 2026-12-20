@@ -41,7 +41,7 @@ The New Nintendo 3DS XL connects to 2.4 GHz Wi-Fi and supports WPA2-PSK with AES
 - Review and approve or decline proposed file writes and directory creation on the 3DS. File replacements use a staging file and backup to help recover from interrupted writes.
 - Install as a CIA for the HOME Menu or run as a `.3dsx` from the Homebrew Launcher.
 
-An OpenCode Console API key with Go access and a Wi-Fi connection are required. Conversations are kept in memory while the app is open. The workspace tools support text files up to 256 KiB for reading and 64 KiB for writing. The app has no shell, Git, or on-console build runner. The terminal displays ASCII and substitutes `?` for other characters in previews while preserving the original UTF-8 in files and API requests.
+An OpenCode Console API key with Go access and a Wi-Fi connection are required. Conversations are kept in memory while the app is open. The workspace tools support text files up to 256 KiB for reading and 64 KiB for writing. The app has no shell, Git, or on-console build runner. The display uses an ASCII font and substitutes `?` for other characters while preserving the original UTF-8 in files and API requests.
 
 ## Technology stack
 
@@ -57,18 +57,21 @@ An OpenCode Console API key with Go access and a Wi-Fi connection are required. 
 
 ## Screenshots
 
-| HOME Menu | OpenCode Go controls |
+| HOME Menu | OpenCode Go interface |
 | --- | --- |
-| ![OpenCode Go selected on the Nintendo 3DS HOME Menu](docs/images/home-menu-opencode-go.jpg) | ![OpenCode Go bottom screen showing the new conversation prompt and controls](docs/images/bottom-screen.png) |
+| ![OpenCode Go selected on the Nintendo 3DS HOME Menu](docs/images/home-menu-opencode-go.jpg) | ![OpenCode Go setup and touchscreen controls on the two 3DS screens](docs/images/dual-screen.png) |
 
 ## Controls
+
+Tap a button on the lower screen or press its displayed shortcut. The upper screen shows the conversation, model picker, or file review.
 
 | Button | Action |
 | --- | --- |
 | A | Open the touchscreen keyboard and enter a prompt |
 | X | Fetch or select a Go coding model |
 | Y | Enter a Console API key |
-| Up / Down, L / R | Scroll by line or page |
+| Up / Down | Scroll by line or move through the model picker |
+| L / R | Scroll by page. Press R in the model picker to refresh the list |
 | SELECT | Start a new conversation |
 | B | Cancel a request or decline a proposed change |
 | START | Exit the app |
