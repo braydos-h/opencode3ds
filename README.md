@@ -2,6 +2,28 @@
 
 A native homebrew coding client for the New Nintendo 3DS XL. OpenCode Go runs the model over Wi-Fi. The handheld runs the conversation, touchscreen keyboard, and tools for reading and editing a folder on the SD card. The client supports only the OpenCode Go API.
 
+## What it can do
+
+- Send coding questions and tasks to OpenCode Go using the 3DS touchscreen keyboard. Scroll through the conversation, start a new one, and cancel a pending request.
+- Fetch and select available OpenCode Go chat models that support tools.
+- Let the model list directories and read UTF-8 project files in `/3ds/opencode3ds/workspace/`. File contents needed for a task are sent to OpenCode Go.
+- Review and approve or decline proposed file writes and directory creation on the 3DS. File replacements use a staging file and backup to help recover from interrupted writes.
+- Install as a CIA for the HOME Menu or run as a `.3dsx` from the Homebrew Launcher.
+
+An OpenCode Console API key with Go access and a Wi-Fi connection are required. Conversations are kept in memory while the app is open. The workspace tools support text files up to 256 KiB for reading and 64 KiB for writing. The app has no shell, Git, or on-console build runner. The terminal displays ASCII and substitutes `?` for other characters in previews while preserving the original UTF-8 in files and API requests.
+
+## Technology stack
+
+| Component | Purpose |
+| --- | --- |
+| C++17 | Application, conversation handling, and SD workspace tools |
+| devkitARM and libctru | Native 3DS builds, two-screen interface, keyboard, filesystem, and system services |
+| OpenCode Go API | Model discovery, chat completions, and coding tool calls |
+| curl, mbedTLS, and zlib | HTTPS networking, certificate verification, and compression support |
+| nlohmann JSON | API request and response handling |
+| CMake and Ninja | Build configuration and compilation |
+| MakeROM and bannertool | Optional CIA packaging and HOME Menu banner |
+
 ## Screenshots
 
 | HOME Menu | OpenCode Go controls |
@@ -43,8 +65,6 @@ The New Nintendo 3DS XL connects to 2.4 GHz Wi-Fi and supports WPA2-PSK with AES
 | SELECT | Start a new conversation |
 | B | Cancel a request or decline a proposed change |
 | START | Exit the app |
-
-The client lists directories, reads UTF-8 files up to 256 KiB, and creates folders or writes complete UTF-8 files up to 64 KiB after approval. It has no shell, Git, or on-console build runner. Conversations are kept in memory. The terminal font displays ASCII and substitutes `?` for other characters in previews. The API and files retain the original UTF-8.
 
 If an overwrite is interrupted, check the file’s sibling `.oc3ds-backup` and `.oc3ds-stage` files before retrying. The backup holds the original, and the stage holds the proposed replacement.
 
