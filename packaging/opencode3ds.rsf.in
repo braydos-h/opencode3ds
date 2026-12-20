@@ -30,6 +30,10 @@ AccessControlInfo:
   CanShareDeviceMemory: true
   SpecialMemoryArrange: true
 
+  # libctru reads the VRAM framebuffer when launching the software keyboard.
+  MemoryMapping:
+    - 1f000000-1f5fffff:r
+
   FileSystemAccess:
     - DirectSdmc
     - DirectSdmcWrite
