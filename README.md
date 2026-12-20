@@ -2,15 +2,23 @@
 
 A native homebrew coding client for the New Nintendo 3DS XL. OpenCode Go runs the model over Wi-Fi. The handheld runs the conversation, touchscreen keyboard, and tools for reading and editing a folder on the SD card. The client supports only the OpenCode Go API.
 
+## Screenshots
+
+| HOME Menu | OpenCode Go controls |
+| --- | --- |
+| ![OpenCode Go icon on the Nintendo 3DS HOME Menu](docs/images/home-menu.jpg) | ![OpenCode Go bottom screen showing the new conversation prompt and controls](docs/images/bottom-screen.png) |
+
+Download the CIA or Homebrew Launcher build from the [latest release](https://github.com/braydos-h/opencode3ds/releases/latest). Both use the same SD workspace.
+
 ## Install from FBI
 
-1. Copy `build-3ds/opencode3ds.cia` to the SD card and select it using FBI’s **SD** browser.
+1. Copy the release file `opencode3ds.cia` to the SD card and select it using FBI’s **SD** browser.
 2. Choose **Install CIA** and confirm. Return to the HOME Menu and open **OpenCode Go**. Unwrap the icon if the HOME Menu presents it as a gift. [FBI installation guide](https://wiki.hacks.guide/wiki/3DS%3AInstalling_software)
 3. Press **Y** to enter your OpenCode Console API key or use the shared `api_key.txt` described below. The CIA and Homebrew Launcher builds use the same `/3ds/opencode3ds/workspace/` folder.
 
 ## Run from the Homebrew Launcher
 
-1. Copy `build-3ds/opencode3ds.3dsx` to `/3ds/opencode3ds/opencode3ds.3dsx` on the SD card.
+1. Copy the release file `opencode3ds.3dsx` to `/3ds/opencode3ds/opencode3ds.3dsx` on the SD card.
 2. Connect the 3DS to Wi-Fi and open **OpenCode Go** in the Homebrew Launcher. This is a Homebrew Launcher app for your existing Luma setup.
 3. Press **Y** and enter an OpenCode Console API key from a workspace with Go access. Typed keys are kept in memory until you exit. To load a key at startup, you can put it on a single line in `/3ds/opencode3ds/api_key.txt`. This option stores the key in plain text on the SD card.
 4. Put the project files you want the model to work with in `/3ds/opencode3ds/workspace/`. The app creates this folder on first launch. It can send file contents from this folder to OpenCode Go when a coding task needs them.
