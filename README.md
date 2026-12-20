@@ -12,6 +12,12 @@ Download the CIA or Homebrew Launcher build from the [latest release](https://gi
 
 ## Install from FBI
 
+Connect your 3DS to Wi-Fi, open FBI, and choose **Remote Install** → **Scan QR Code**. Scan this code and confirm the installation. It downloads the CIA from the latest release.
+
+![QR code for installing the latest OpenCode Go CIA with FBI](docs/images/fbi-install-qr.png)
+
+You can also install from the SD card.
+
 1. Copy the release file `opencode3ds.cia` to the SD card and select it using FBI’s **SD** browser.
 2. Choose **Install CIA** and confirm. Return to the HOME Menu and open **OpenCode Go**. Unwrap the icon if the HOME Menu presents it as a gift. [FBI installation guide](https://wiki.hacks.guide/wiki/3DS%3AInstalling_software)
 3. Press **Y** to enter your OpenCode Console API key or use the shared `api_key.txt` described below. The CIA and Homebrew Launcher builds use the same `/3ds/opencode3ds/workspace/` folder.
