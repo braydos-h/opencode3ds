@@ -5,7 +5,7 @@
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](https://github.com/braydos-h/opencode3ds#technology-stack)
 [![OpenCode Go API](https://img.shields.io/badge/API-OpenCode%20Go-teal)](https://opencode.ai/docs/console/go/)
 
-A native homebrew coding client for the New Nintendo 3DS XL. OpenCode Go runs the model over Wi-Fi. The handheld runs the conversation, touchscreen keyboard, and tools for reading and editing a folder on the SD card. The client supports only the OpenCode Go API.
+A native homebrew coding client for the New Nintendo 3DS and New Nintendo 3DS XL. OpenCode Go runs the model over Wi-Fi. The handheld runs the conversation, touchscreen keyboard, and tools for reading and editing a folder on the SD card. The client supports only the OpenCode Go API.
 
 ## Install
 
